@@ -1,4 +1,50 @@
 import { sendMessage } from './message'
+import { logger } from './logger'
+
+// 安全的cookie获取函数，支持多种获取方式
+export function getSafeToken(): string | null {
+  let token: string | null = null
+
+  try {
+    // 尝试使用window.Cookie.get()
+    if (window?.Cookie?.get) {
+      token = window.Cookie.get('bst')
+    }
+  } catch (error) {
+    logger.warn('使用window.Cookie.get获取token失败', { error })
+  }
+
+  // 备用方案：使用原生document.cookie
+  if (!token) {
+    try {
+      const getCookieValue = (name: string): string | null => {
+        const cookies = document.cookie.split(';')
+        for (let cookie of cookies) {
+          const [key, value] = cookie.trim().split('=')
+          if (key === name) {
+            return decodeURIComponent(value)
+          }
+        }
+        return null
+      }
+      token = getCookieValue('bst') || getCookieValue('zp_token')
+    } catch (error) {
+      logger.error('使用原生cookie获取token失败', { error })
+    }
+  }
+
+  if (token) {
+    logger.debug('成功获取token', { tokenLength: token.length, source: token.includes('bst') ? 'bst' : 'zp_token' })
+  } else {
+    logger.error('token获取失败', {
+      hasWindowCookie: !!window?.Cookie,
+      hasGet: !!window?.Cookie?.get,
+      documentCookie: document.cookie ? '存在' : '不存在'
+    })
+  }
+
+  return token
+}
 
 // 通知
 export async function notification(content: string, type: 'basic' | 'image' | 'list' | 'progress' = 'basic') {

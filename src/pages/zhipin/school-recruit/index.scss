@@ -1,0 +1,83 @@
+/* 秋招页面相关样式 */
+
+/* 移动端优化的基础样式 */
+@media (max-width: 768px) {
+  #boss-helper-job {
+    margin: 5px !important;
+    padding: 12px !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+  }
+
+  #boss-helper-job-warp {
+    width: 100% !important;
+    min-width: 280px !important;
+    margin: 0 !important;
+  }
+}
+
+/* 针对秋招页面的特殊样式 */
+.school-recruit-container {
+  .boss-helper-card {
+    order: -1;
+  }
+
+  /* 移动端卡片网格优化 */
+  @media (max-width: 768px) {
+    .card-grid {
+      padding: 1rem 0 !important;
+      gap: 0.5rem !important;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important;
+    }
+  }
+}
+
+/* 秋招页面的展开/收缩功能 */
+.school-recruit-toggle {
+  position: sticky;
+  top: 10px;
+  z-index: 100;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  font-size: 12px;
+  margin-bottom: 8px;
+
+  &:hover {
+    background: #f5f5f5;
+  }
+}
+
+/* 可折叠内容区域 */
+.school-recruit-content {
+  transition: all 0.3s ease;
+  overflow: hidden;
+
+  &.collapsed {
+    height: 0 !important;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  &.expanded {
+    height: auto;
+    opacity: 1;
+  }
+}
+
+/* 深色模式适配 */
+html.dark {
+  .school-recruit-toggle {
+    background: #2a2a2a;
+    border-color: #444;
+    color: #fff;
+
+    &:hover {
+      background: #3a3a3a;
+    }
+  }
+}

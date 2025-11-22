@@ -144,15 +144,15 @@ class ChatProtobufHandler {
     return iq
   }
 
-  createTextMessage(data:{
+  createTextMessage(data: {
     tempID: number
     isSelf: boolean
     from: {
       uid: number
       name: string
       avatar: string
-      encryptUid?:string
-      source?:number
+      encryptUid?: string
+      source?: number
     }
     to: {
       source: number
@@ -235,15 +235,15 @@ class ChatProtobufHandler {
     return protocol
   }
 
-  createImageMessage(data:{
+  createImageMessage(data: {
     tempID: number
     isSelf: boolean
     from: {
       uid: number
       name: string
       avatar: string
-      encryptUid?:string
-      source?:number
+      encryptUid?: string
+      source?: number
     }
     to: {
       source: number

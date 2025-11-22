@@ -33,7 +33,7 @@ async function handleCreate() {
         return
       }
     }
-    const val = await user.saveUser({uid})
+    const val = await user.saveUser({ uid })
     if (uid && val) {
       user.cookieDatas.value[uid] = val
     }

@@ -20,6 +20,7 @@ async function main(router: any) {
       module = await import('@/pages/zhipin')
       break
   }
+
   module.run()
   const helper = document.querySelector('#boss-helper')
   if (!helper) {
@@ -39,10 +40,25 @@ async function start() {
 //     GM_getValue("theme-dark", false)
 //   );
 
-  const v = await getRootVue()
-  // eslint-disable-next-line ts/no-unsafe-call
-  v.$router.afterHooks.push(main)
-  void main(v.$route)
+  // 检查是否为秋招页面，如果是则直接运行
+  if (location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+    logger.info('检测到秋招页面，直接加载秋招模块')
+    const module = await import('@/pages/zhipin/school-recruit')
+    module.run()
+    return
+  }
+
+  try {
+    const v = await getRootVue()
+    // eslint-disable-next-line ts/no-unsafe-call
+    v.$router.afterHooks.push(main)
+    void main(v.$route)
+  } catch (error) {
+    logger.error('Vue根组件获取失败，尝试直接运行', error)
+    // 如果获取Vue根组件失败，尝试直接运行main函数
+    void main({ path: window.location.pathname })
+  }
+
   let axiosLoad: () => void
   axios.interceptors.request.use(
     (config) => {

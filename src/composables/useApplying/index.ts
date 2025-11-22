@@ -78,9 +78,12 @@ export async function createHandle(): Promise<{
       // Card卡片信息获取
       async (args) => {
         if (args.data.card == null) {
-          if (await args.data.getCard() == null) {
+          const cardData = await args.data.getCard()
+          if (cardData == null) {
             throw new UnknownError('Card 信息获取失败')
           }
+          // ✨ 关键修复：将获取到的card数据赋值给data.card
+          args.data.card = cardData
         }
       },
       h.activityFilter(), // 活跃度过滤

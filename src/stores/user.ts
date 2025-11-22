@@ -2,10 +2,10 @@ import type { CookieInfo } from '@/utils/message/cookie'
 import { getRootVue } from '@/composables/useVue'
 import { formDataKey, useConf } from '@/stores/conf'
 import { logger } from '@/utils/logger'
+import { getSafeToken } from '@/utils'
 import { clearCookie, deleteCookie, getCookieInfo, saveCookie, switchCookie } from '@/utils/message/cookie'
 import { setStorage } from '@/utils/message/storage'
 import { ElMessage } from 'element-plus'
-import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 export interface UserInfo {
@@ -63,12 +63,50 @@ const resume = ref<bossZpResumeData>()
 
 export function useUser() {
   function getUserId(): number | string | null {
-    return info.value?.userId
+    // 优先从原有方式获取
+    const standardUserId = info.value?.userId
       ?? window?._PAGE?.uid
       ?? window?._PAGE?.userId
+
+    if (standardUserId) {
+      logger.debug('通过标准方式获取到用户ID', { userId: standardUserId, source: 'standard' })
+      return standardUserId
+    }
+
+    // 秋招页面专用：检查是否在秋招页面，并尝试获取用户信息
+    if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+      // 从全局变量或缓存中获取秋招用户信息
+      const schoolUserInfo = window.__schoolRecruitUserInfo
+      if (schoolUserInfo?.uid) {
+        logger.debug('通过秋招全局变量获取到用户ID', { userId: schoolUserInfo.uid, source: 'school_recruit' })
+        return schoolUserInfo.uid
+      } else {
+        logger.warn('秋招页面用户ID获取失败', {
+          hasGlobalUserInfo: !!window.__schoolRecruitUserInfo,
+          globalUserInfo: window.__schoolRecruitUserInfo,
+          storeInfo: info.value,
+          pageInfo: window._PAGE,
+          currentUrl: window.location.href
+        })
+      }
+    }
+
+    logger.warn('未能获取到用户ID', {
+      storeInfo: info.value,
+      pageInfo: window._PAGE,
+      globalSchoolInfo: window.__schoolRecruitUserInfo,
+      currentUrl: window.location.href
+    })
+    return null
   }
 
   async function initUser() {
+    // 秋招页面专用：跳过Vue根组件获取，因为秋招页面有独立的用户信息获取机制
+    if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+      logger.debug('秋招页面跳过Vue根组件获取，使用独立用户信息')
+      return
+    }
+
     const v = await getRootVue()
     const now = Date.now()
     await new Promise((resolve) => {
@@ -284,7 +322,12 @@ ${data.volunteerExpList?.map(item => `- ${item?.name} ${item?.serviceLength}
       return resume.value
     }
 
-    const token = window?.Cookie.get('bst')
+    const token = getSafeToken()
+    if (!token) {
+      ElMessage.error('获取简历数据失败: 没有获取到token')
+      throw new Error('没有获取到token')
+    }
+
     const res = await fetch(`https://www.zhipin.com/wapi/zpgeek/resume/geek/preview/data.json?_=${Date.now()}`, {
       headers: {
         Zp_token: token,

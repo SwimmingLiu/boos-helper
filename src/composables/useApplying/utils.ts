@@ -1,5 +1,7 @@
 import type { FormDataRange } from '@/types/formData'
 import { GreetError, PublishError } from '@/types/deliverError'
+import { logger } from '@/utils/logger'
+import { getSafeToken } from '@/utils'
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
@@ -22,7 +24,7 @@ export async function requestCard(params: { securityId: string, lid: string }) {
 }
 
 export async function requestDetail(params: { securityId: string, lid: string }) {
-  const token = window?.Cookie.get('bst')
+  const token = getSafeToken()
   if (!token) {
     ElMessage.error('没有获取到token,请刷新重试')
     throw new PublishError('没有获取到token')
@@ -55,7 +57,7 @@ export async function sendPublishReq(
     jobId: data.encryptJobId,
     lid: data.lid,
   }
-  const token = window?.Cookie.get('bst')
+  const token = getSafeToken()
   if (!token) {
     ElMessage.error('没有获取到token,请刷新重试')
     throw new PublishError('没有获取到token')
@@ -97,12 +99,21 @@ export async function requestBossData(
     throw new GreetError(errorMsg ?? '重试多次失败')
   }
   const url = 'https://www.zhipin.com/wapi/zpchat/geek/getBossData'
-  // userInfo.value?.token 不相等！
-  const token = window?.Cookie.get('bst')
+
+  // 🔧 统一使用安全的token获取方法
+  const token = getSafeToken()
   if (!token) {
-    ElMessage.error('没有获取到token,请刷新重试')
-    throw new GreetError('没有获取到token')
+    const errorMessage = '没有获取到token,请刷新重试'
+    ElMessage.error(errorMessage)
+    logger.error('token获取失败', {
+      hasWindowCookie: !!window?.Cookie,
+      hasGet: !!window?.Cookie?.get,
+      documentCookie: document.cookie ? '存在' : '不存在'
+    })
+    throw new GreetError(errorMessage)
   }
+
+  logger.debug('成功获取token', { tokenLength: token.length })
   try {
     const data = new FormData()
     data.append('bossId', card.encryptUserId)

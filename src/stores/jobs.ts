@@ -1,5 +1,4 @@
 import { checkJobCache } from '@/composables/useApplying'
-import { requestDetail } from '@/composables/useApplying/utils'
 import { useHookVueData } from '@/composables/useVue'
 import { ref } from 'vue'
 

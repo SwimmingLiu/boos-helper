@@ -32,12 +32,25 @@ interface Window {
     studentFlag: boolean
     completeDayStatus: boolean
     complete: boolean
-    multiExpect: boolean
+    multiExpected: boolean
     uid: number
   }
   Cookie: {
     get: (key: string) => string
   }
+  /**
+   * 秋招页面专用用户信息
+   */
+  __schoolRecruitUserInfo?: {
+    uid: number
+    userId: number
+    name: string
+    encryptUserId: string
+  }
+  /**
+   * 秋招页面自动分页加载函数
+   */
+  __schoolRecruitAutoLoad?: () => Promise<boolean>
   [key: string]: any
 }
 

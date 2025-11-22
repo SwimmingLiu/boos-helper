@@ -26,6 +26,23 @@ export const useDeliver = defineStore('zhipin/deliver', () => {
   async function jobListHandle() {
     log.info('获取岗位', `本次获取到 ${jobList._list.value.length} 个`)
     total.value = jobList._list.value.length
+
+    // 秋招页面专用：预检查用户信息
+    if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+      const { useSchoolRecruitData } = await import('../school-recruit/useSchoolRecruitData')
+      const { fetchUserInfo } = useSchoolRecruitData()
+      try {
+        logger.info('开始投递前用户信息预检查')
+        const userInfo = await fetchUserInfo()
+        window.__schoolRecruitUserInfo = userInfo
+        logger.info('用户信息预检查通过', userInfo)
+      } catch (error) {
+        logger.error('投递前用户信息预检查失败', error)
+        ElMessage.error('用户信息获取失败，请刷新页面后重试')
+        return
+      }
+    }
+
     const chandle = await createHandle()
     jobList._list.value.forEach((v) => {
       switch (v.status.status) {
@@ -80,6 +97,25 @@ export const useDeliver = defineStore('zhipin/deliver', () => {
           // eslint-disable-next-line no-ex-assign
             e = new UnknownError(`预期外:${e.message}`, { cause: e })
           }
+          // 针对秋招页面提供更详细的错误信息
+          if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+            logger.error('秋招页面投递处理失败', {
+              jobName: data.jobName,
+              brandName: data.brandName,
+              errorName: e.name,
+              errorMessage: e.message,
+              errorStack: e.stack,
+              userData: window.__schoolRecruitUserInfo,
+              jobData: data
+            })
+          } else {
+            logger.warn('标准页面投递处理失败', {
+              errorName: e.name,
+              errorMessage: e.message,
+              jobName: data.jobName
+            })
+          }
+
           data.status.setStatus(e.state === 'warning' ? 'warn' : 'error', e.name as string ?? '没有消息')
           log.add(data, e as logErr, ctx)
           logger.warn('过滤', ctx)
@@ -112,6 +148,30 @@ export const useDeliver = defineStore('zhipin/deliver', () => {
 
         statistics.todayData.total++
         await delay(conf.formData.delay.deliveryInterval)
+      }
+    }
+
+    // 秋招页面专用：当前页处理完成后，尝试自动加载下一页
+    if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company') && !common.deliverStop) {
+      try {
+        // 尝试调用秋招页面的自动分页功能
+        const schoolRecruitAutoLoad = window.__schoolRecruitAutoLoad
+        if (schoolRecruitAutoLoad) {
+          const hasLoadedNext = await schoolRecruitAutoLoad()
+          if (hasLoadedNext) {
+            logger.info('秋招自动分页：成功加载下一页，准备继续投递')
+            // 延迟一下让新数据同步到jobList
+            await delay(1000)
+            // 递归调用自己来处理新的一页数据
+            if (!common.deliverStop && jobList._list.value.length > total.value) {
+              await jobListHandle()
+            }
+          } else {
+            logger.info('秋招自动分页：没有更多页面或条件不满足，投递完成')
+          }
+        }
+      } catch (error) {
+        logger.error('秋招自动分页失败', error)
       }
     }
   }

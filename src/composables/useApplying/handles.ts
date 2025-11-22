@@ -23,6 +23,7 @@ import {
 } from '@/types/deliverError'
 
 import { getCurDay, getCurTime } from '@/utils'
+import { logger } from '@/utils/logger'
 
 import { getStorage, setStorage } from '@/utils/message/storage'
 import { ElMessage } from 'element-plus'
@@ -91,7 +92,12 @@ export function handles() {
     let count = 0
     const uid = useUser().getUserId()
     if (uid == null) {
-      throw new RepeatError('没有获取到uid')
+      // 针对秋招页面，提供更友好的错误提示
+      if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+        throw new RepeatError('秋招页面用户信息获取失败，请刷新页面重试')
+      } else {
+        throw new RepeatError('没有获取到uid')
+      }
     }
     return {
       fn: async ({ data }) => {
@@ -103,12 +109,29 @@ export function handles() {
           }
         }
         const id = data.encryptBossId
+        // 针对秋招页面，encryptBossId可能为null，使用bossName作为后备标识符
+        if (id == null && data.bossName) {
+          // 使用bossName + brandName 作为唯一标识符
+          const fallbackId = `${data.bossName}_${data.brandName}`
+          if (someSet.has(fallbackId)) {
+            throw new RepeatError('相同hr已投递')
+          }
+          return
+        }
         if (id != null && someSet.has(id)) {
           throw new RepeatError('相同hr已投递')
         }
       },
       after: async ({ data }) => {
-        someSet?.add(data.encryptBossId)
+        // 处理encryptBossId为null的情况
+        const id = data.encryptBossId
+        if (id == null && data.bossName) {
+          // 使用bossName + brandName 作为唯一标识符
+          const fallbackId = `${data.bossName}_${data.brandName}`
+          someSet?.add(fallbackId)
+        } else if (id != null) {
+          someSet?.add(id)
+        }
         count++
         if (count > 3) {
           const oldData = await getStorage<Record<string, string[]>>(sameHrKey, {})
@@ -335,8 +358,24 @@ export function handles() {
     return async (_, ctx) => {
       const content = ctx.listData.card?.friendStatus
 
+      // 🔧 修复好友状态检查逻辑
+      // 针对秋招页面，friendStatus可能不存在，使用备用判断方法
       if (content != null && content !== 0) {
-        throw new FriendStatusError('已经是好友了')
+        // 检查是否是秋招页面，如果是，可能需要不同的处理逻辑
+        if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+          logger.info('秋招页面检测到好友状态，继续处理', {
+            friendStatus: content,
+            jobName: ctx.listData.jobName,
+            bossName: ctx.listData.bossName
+          })
+          // 在秋招页面，已经是好友的HR我们仍然尝试投递（因为可能是不同的职位）
+          // 用warn状态标记，但不阻断流程
+          ctx.friendWarning = true
+          return
+        } else {
+          // 标准页面的处理逻辑，直接过滤
+          throw new FriendStatusError('已经是好友了')
+        }
       }
     }
   }
@@ -413,8 +452,27 @@ export function handles() {
     return async (_, ctx) => {
       try {
         const activeText = ctx.listData.card?.activeTimeDesc
-        if (activeText == null || activeText.includes('月') || activeText.includes('年'))
+
+        // 针对秋招页面，如果没有activeTimeDesc，则使用bossOnline作为活跃度判断
+        if (activeText == null) {
+          // 检查是否是秋招页面
+          if (window.location.href.includes('/mpa/v3/html/user/school-recruit-company')) {
+            const bossOnline = ctx.listData.bossOnline
+            if (!bossOnline) {
+              throw new ActivityError(`不活跃,HR当前离线 [bossOnline: ${bossOnline}]`)
+            }
+            // 秋招页面的HR在线则视为活跃，直接通过过滤
+            return
+          } else {
+            // 非秋招页面，activeTimeDesc为null则视为不活跃
+            throw new ActivityError(`不活跃,当前活跃度 [${activeText}]`)
+          }
+        }
+
+        // 标准页面的活跃度判断逻辑
+        if (activeText.includes('月') || activeText.includes('年')) {
           throw new ActivityError(`不活跃,当前活跃度 [${activeText}]`)
+        }
       }
       catch (e) {
         statistics.todayData.activityFilter++
